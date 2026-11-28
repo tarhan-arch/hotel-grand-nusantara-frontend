@@ -16,19 +16,24 @@ const getLocalDateTimeValue = () => {
 };
 
 export default function EditRoom({ room, onSave, onCancel }) {
-  // Helper Pemetaan Tipe Kamar
   const getTipeKamarName = (id) => {
-    const types = { 1: "Suite Room", 2: "Superior Room", 3: "Deluxe Room", 4: "Executive Club", 5: "Presidential Suite" };
-    return types[id] || "Superior Room";
+    const types = {
+      1: "Standard Room",
+      2: "Grand Superior Room",
+      3: "Premier Deluxe Room",
+      4: "Executive Club Room",
+      5: "Luxury Ocean Suite",
+      6: "The Royal Presidential Suite",
+    };
+    return types[Number(id)] || "Standard Room";
   };
 
-  // 1. DUKUNG FIELD DARI MYSQL (nomor_kamar, status, id_tipe_kamar)
   const [form, setForm] = useState({
     id: room?.id_kamar || room?.id || "",
     number: room?.nomor_kamar || room?.number || "101",
     typeId: String(room?.id_tipe_kamar || "1"),
     type: room?.type || getTipeKamarName(room?.id_tipe_kamar),
-    status: room?.status || "available",
+    status: room?.status || "tersedia",
     duration: String(room?.duration || "60"),
     note: room?.note || "",
     startedAt: room?.startedAt || getLocalDateTimeValue(),
@@ -70,35 +75,35 @@ export default function EditRoom({ room, onSave, onCancel }) {
     e.preventDefault();
     const finish = getEstimatedCompletionDate();
 
-    // 2. KIRIM PAYLOAD LENGKAP YANG DIDUKUNG MYSQL DAN UI FRONTEND
     if (onSave) {
       onSave({
         ...form,
+        id_hotel: room?.id_hotel || 1,
         id_kamar: form.id,
         nomor_kamar: form.number,
         id_tipe_kamar: Number(form.typeId),
         duration: Number(form.duration),
         estimatedCompletionAt:
-          form.status === "available" || !finish ? null : finish.getTime(),
+          form.status === "tersedia" || !finish ? null : finish.getTime(),
         estimatedCompletion:
-          form.status === "available" || !finish
+          form.status === "tersedia" || !finish
             ? null
             : finish.toLocaleString("id-ID", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-              }),
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
       });
     }
   };
 
+  // Sesuai dengan ENUM('tersedia', 'terisi', 'maintenance') di MySQL
   const statusOptions = [
-    { value: "available", label: "available", icon: CheckCircle2 },
-    { value: "occupied", label: "occupied", icon: Sparkles },
-    { value: "cleaning", label: "cleaning", icon: Sparkles },
-    { value: "maintenance", label: "maintenance", icon: Wrench },
+    { value: "tersedia", label: "Tersedia", icon: CheckCircle2 },
+    { value: "terisi", label: "Terisi", icon: Sparkles },
+    { value: "maintenance", label: "Maintenance", icon: Wrench },
   ];
 
   const durationOptions = [
@@ -175,11 +180,12 @@ export default function EditRoom({ room, onSave, onCancel }) {
                 onChange={handleChange}
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
               >
-                <option value="1">Suite Room</option>
-                <option value="2">Superior Room</option>
-                <option value="3">Deluxe Room</option>
-                <option value="4">Executive Club</option>
-                <option value="5">Presidential Suite</option>
+                <option value="1">Standard Room</option>
+                <option value="2">Grand Superior Room</option>
+                <option value="3">Premier Deluxe Room</option>
+                <option value="4">Executive Club Room</option>
+                <option value="5">Luxury Ocean Suite</option>
+                <option value="6">The Royal Presidential Suite</option>
               </select>
             </div>
           </div>
@@ -203,7 +209,7 @@ export default function EditRoom({ room, onSave, onCancel }) {
             </select>
           </div>
 
-          {form.status !== "available" && (
+          {form.status !== "tersedia" && (
             <>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -315,14 +321,14 @@ export default function EditRoom({ room, onSave, onCancel }) {
           <div className="mt-4 space-y-3 text-xs text-slate-500">
             <p>
               <strong className="text-slate-700">Estimasi:</strong>{" "}
-              {form.status === "available"
+              {form.status === "tersedia"
                 ? "Kamar siap digunakan"
                 : `${form.duration} menit`}
             </p>
 
             <p>
               <strong className="text-slate-700">Selesai:</strong>{" "}
-              {form.status === "available"
+              {form.status === "tersedia"
                 ? "Tidak ada jadwal"
                 : estimatedCompletion()}
             </p>

@@ -17,7 +17,7 @@ export default function AdminKamar({
   const [roomForm, setRoomForm] = useState({
     number: "",
     typeId: "1",
-    status: "available",
+    status: "tersedia",
   });
 
   const [alertConfig, setAlertConfig] = useState({
@@ -31,16 +31,16 @@ export default function AdminKamar({
     setAlertConfig({ isOpen: true, title, message, type });
   };
 
-  // Helper Pemetaan Nama Tipe Kamar jika backend hanya mengirim ID
   const getTipeKamarName = (id) => {
     const types = {
-      1: "Suite Room",
-      2: "Superior Room",
-      3: "Deluxe Room",
-      4: "Executive Club",
-      5: "Presidential suite",
+      1: "Standard Room",
+      2: "Grand Superior Room",
+      3: "Premier Deluxe Room",
+      4: "Executive Club Room",
+      5: "Luxury Ocean Suite",
+      6: "The Royal Presidential Suite",
     };
-    return types[id] || "Superior Room";
+    return types[Number(id)] || "Standard Room";
   };
 
   // Handler Tambah Kamar
@@ -61,7 +61,7 @@ export default function AdminKamar({
         "success"
       );
       setShowRoomForm(false);
-      setRoomForm({ number: "", typeId: "1", status: "available" });
+      setRoomForm({ number: "", typeId: "1", status: "tersedia" });
       if (fetchRooms) fetchRooms();
     } catch (error) {
       console.error("Gagal menambah kamar:", error);
@@ -93,7 +93,6 @@ export default function AdminKamar({
         await RoomServices.updateRoom(roomId, updatedData);
       }
 
-      // Optimistic UI Update
       if (setRooms) {
         setRooms((prev) =>
           prev.map((r) => {
@@ -118,6 +117,7 @@ export default function AdminKamar({
       );
       setShowEditRoom(false);
       setSelectedRoom(null);
+      if (fetchRooms) fetchRooms();
     } catch (error) {
       console.error("Gagal mengupdate kamar:", error);
       showAlert(
@@ -152,12 +152,11 @@ export default function AdminKamar({
     }
   };
 
-  // Gabungkan nama_tipe hasil mapping ke setiap objek kamar agar bisa dicari lewat search bar
   const enrichedRooms = rooms.map((room) => ({
     ...room,
-    nama_tipe: room.nama_tipe || getTipeKamarName(room.id_tipe_kamar)
-  }))
-  // Menyiapkan data list hasil pencarian
+    nama_tipe: room.nama_tipe || getTipeKamarName(room.id_tipe_kamar),
+  }));
+
   const dataList =
     typeof filtered === "function"
       ? filtered(enrichedRooms, ["nomor_kamar", "status", "nama_tipe"])
@@ -165,7 +164,6 @@ export default function AdminKamar({
 
   return (
     <>
-      {/* Komponen Notifikasi CustomAlert (diletakkan di luar kondisi EditRoom agar selalu aktif) */}
       <CustomAlert
         isOpen={alertConfig.isOpen}
         title={alertConfig.title}
@@ -194,7 +192,7 @@ export default function AdminKamar({
             <button
               onClick={() => {
                 setSelectedRoom(null);
-                setRoomForm({ number: "", typeId: "1", status: "available" });
+                setRoomForm({ number: "", typeId: "1", status: "tersedia" });
                 setShowRoomForm(!showRoomForm);
               }}
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
@@ -212,7 +210,7 @@ export default function AdminKamar({
                   required
                   value={roomForm.number}
                   onChange={(e) => setRoomForm({ ...roomForm, number: e.target.value })}
-                  placeholder="Contoh: 104"
+                  placeholder="Contoh: 103"
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
                 />
               </div>
@@ -223,10 +221,12 @@ export default function AdminKamar({
                   onChange={(e) => setRoomForm({ ...roomForm, typeId: e.target.value })}
                   className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none"
                 >
-                  <option value="1">Superior Room</option>
-                  <option value="2">Deluxe Room</option>
-                  <option value="3">Executive Room</option>
-                  <option value="4">Suite Room</option>
+                  <option value="1">Standard Room</option>
+                  <option value="2">Grand Superior Room</option>
+                  <option value="3">Premier Deluxe Room</option>
+                  <option value="4">Executive Club Room</option>
+                  <option value="5">Luxury Ocean Suite</option>
+                  <option value="6">The Royal Presidential Suite</option>
                 </select>
               </div>
               <div className="flex items-end gap-2">
@@ -244,18 +244,24 @@ export default function AdminKamar({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             {[
               {
-                label: "available room",
-                value: rooms.filter((r) => String(r.status).toLowerCase() === "available" || String(r.status).toLowerCase() === "ready").length,
+                label: "Kamar Tersedia",
+                value: rooms.filter((r) =>
+                  ["tersedia", "available", "ready"].includes(String(r.status).toLowerCase())
+                ).length,
                 color: "text-emerald-600",
               },
               {
                 label: "Kamar Terisi",
-                value: rooms.filter((r) => String(r.status).toLowerCase() === "terisi" || String(r.status).toLowerCase() === "occupied").length,
+                value: rooms.filter((r) =>
+                  ["terisi", "occupied"].includes(String(r.status).toLowerCase())
+                ).length,
                 color: "text-blue-600",
               },
               {
                 label: "Maintenance",
-                value: rooms.filter((r) => String(r.status).toLowerCase() === "maintenance" || String(r.status).toLowerCase() === "dibersihkan").length,
+                value: rooms.filter((r) =>
+                  ["maintenance", "dibersihkan"].includes(String(r.status).toLowerCase())
+                ).length,
                 color: "text-amber-600",
               },
             ].map((item) => (
@@ -289,7 +295,7 @@ export default function AdminKamar({
                     const roomId = room.id_kamar || room.id;
                     const noKamar = room.nomor_kamar || room.number;
                     const tipeKamar = room.nama_tipe || getTipeKamarName(room.id_tipe_kamar);
-                    const statusKamar = room.status || "available";
+                    const statusKamar = room.status || "tersedia";
 
                     return (
                       <tr key={roomId} className="hover:bg-slate-50">
