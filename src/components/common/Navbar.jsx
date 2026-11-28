@@ -78,9 +78,6 @@ export default function Navbar() {
             <a href="#kamar" className="transition hover:text-blue-600">
               Kamar
             </a>
-            <Link to="/room-detail" className="transition hover:text-blue-600">
-              Detail Kamar
-            </Link>
             <Link to="/room-list" className="transition hover:text-blue-600">
               List Kamar
             </Link>
