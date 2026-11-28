@@ -4,7 +4,7 @@ import Footer from '../components/common/Footer';
 import Loading from '../components/common/Loading';
 import CustomAlert from '../components/common/CustomAlert';
 import { formatIDR } from '../utils/formatters';
-import { Calendar, Clock, CheckCircle, XCircle, X, Menu } from 'lucide-react';
+import { Calendar, Clock, CheckCircle, XCircle, X, Menu, Trash2, Ban } from 'lucide-react';
 import { AuthServices } from '../services/AuthServices';
 import { BookingServices } from '../services/BookingServices';
 
@@ -12,6 +12,7 @@ export default function MyBookings() {
   const navigate = useNavigate();
   const [bookings, setBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
   const [user, setUser] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -65,14 +66,90 @@ export default function MyBookings() {
     }, 1200);
   };
 
-  // Diperbarui agar mendukung huruf kecil dari MySQL ('pending', 'confirmed', dll)
+  // Handler Batalkan Pesanan
+  const handleCancelBooking = async (bookingId) => {
+    if (!window.confirm(`Yakin ingin membatalkan pesanan #${bookingId}?`)) return;
+
+    try {
+      setProcessingId(bookingId);
+      await BookingServices.updateBookingStatus(bookingId, 'cancelled');
+
+      setBookings((prev) =>
+        prev.map((item) => {
+          const currentId = item.id_reservasi || item.id;
+          if (currentId === bookingId) {
+            return { ...item, status_reservasi: 'cancelled', status: 'cancelled' };
+          }
+          return item;
+        })
+      );
+
+      setAlertConfig({
+        isOpen: true,
+        title: 'Pesanan Dibatalkan',
+        message: `Reservasi #${bookingId} berhasil dibatalkan.`,
+        type: 'success',
+      });
+    } catch (error) {
+      setAlertConfig({
+        isOpen: true,
+        title: 'Gagal Membatalkan',
+        message: error.message || 'Terjadi kesalahan saat membatalkan pesanan.',
+        type: 'error',
+      });
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // Handler Hapus Riwayat Pesanan
+  const handleDeleteBooking = async (bookingId) => {
+    if (!window.confirm(`Hapus permanen riwayat pesanan #${bookingId}?`)) return;
+
+    try {
+      setProcessingId(bookingId);
+      await BookingServices.deleteBooking(bookingId);
+
+      setBookings((prev) =>
+        prev.filter((item) => (item.id_reservasi || item.id) !== bookingId)
+      );
+
+      setAlertConfig({
+        isOpen: true,
+        title: 'Riwayat Dihapus',
+        message: `Riwayat reservasi #${bookingId} telah dihapus.`,
+        type: 'success',
+      });
+    } catch (error) {
+      setAlertConfig({
+        isOpen: true,
+        title: 'Gagal Menghapus',
+        message: error.message || 'Terjadi kesalahan saat menghapus riwayat pesanan.',
+        type: 'error',
+      });
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const formatTanggal = (dateStr) => {
+    if (!dateStr || dateStr === '-') return '-';
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return dateStr;
+    return date.toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  };
+
   const getStatusBadge = (status) => {
     const s = String(status || '').toLowerCase();
 
     if (s === 'confirmed' || s === 'check_in' || s === 'check_out') {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-          <CheckCircle size={14} /> {s === 'confirmed' ? 'Dikonfirmasi' : s.replace('_', ' ')}
+          <CheckCircle size={14} /> {s === 'confirmed' ? 'Dikonfirmasi' : s === 'check_out' ? 'Selesai (Check-out)' : 'Check-in'}
         </span>
       );
     }
@@ -117,7 +194,8 @@ export default function MyBookings() {
         type={alertConfig.type}
         onClose={() => setAlertConfig({ ...alertConfig, isOpen: false })}
       />
-      {/* NAVBAR KHUSUS My Booking */}
+
+      {/* NAVBAR */}
       <nav className="sticky top-0 z-50 bg-white/90 shadow-sm backdrop-blur-md">
         <div className="flex items-center justify-between px-4 py-4 md:px-8 max-w-7xl mx-auto">
           {/* BRAND LOGO */}
@@ -130,26 +208,25 @@ export default function MyBookings() {
             </span>
           </Link>
 
-          {/* MENU DESKTOP */}
+          {/* MENU DESKTOP SEJAJAR DI TENGAH */}
           <div className="hidden gap-8 text-sm font-semibold text-gray-600 md:flex">
             <Link to="/" className="transition hover:text-blue-600">
               Beranda
             </Link>
-            <Link to="/room-list" className="text-blue-600 font-bold transition hover:text-blue-700">
-              Kamar
+            <Link to="/room-list" className="transition hover:text-blue-600">
+              List Kamar
             </Link>
-            <Link to="/room-detail" className="transition hover:text-blue-600">
-              Detail Kamar
-            </Link>
+            {user && (
+              <Link to="/my-bookings" className="text-blue-600 font-bold transition hover:text-blue-700">
+                Pesanan Saya
+              </Link>
+            )}
           </div>
 
           {/* PROFIL / LOGIN */}
           <div className="hidden items-center gap-4 md:flex">
             {user ? (
               <>
-                <Link to="/my-bookings" className="text-sm font-semibold text-gray-600 hover:text-blue-600">
-                  Pesanan Saya
-                </Link>
                 <span className="text-sm font-medium text-gray-600">
                   Halo, <strong className="capitalize text-gray-900">{user.nama || user.name || 'Tamu'}</strong>
                 </span>
@@ -186,16 +263,15 @@ export default function MyBookings() {
           <div className="border-b border-gray-100 bg-white px-6 py-4 space-y-4 md:hidden shadow-lg">
             <div className="flex flex-col space-y-3 text-sm font-semibold text-gray-600">
               <Link to="/" className="transition hover:text-blue-600">Beranda</Link>
-              <Link to="/room-list" className="text-blue-600">Kamar</Link>
-              <Link to="/room-detail" className="transition hover:text-blue-600">Detail Kamar</Link>
+              <Link to="/room-list" className="transition hover:text-blue-600">List Kamar</Link>
+              {user && (
+                <Link to="/my-bookings" className="text-blue-600 font-bold">Pesanan Saya</Link>
+              )}
             </div>
             <hr className="border-gray-100" />
             <div className="pt-2">
               {user ? (
-                <div className="space-y-3">
-                  <Link to="/my-bookings" className="block text-sm font-semibold text-gray-600">Pesanan Saya</Link>
-                  <button onClick={handleLogout} className="w-full rounded-lg border border-red-200 bg-red-50 py-2 text-xs font-semibold text-red-600">Keluar</button>
-                </div>
+                <button onClick={handleLogout} className="w-full rounded-lg border border-red-200 bg-red-50 py-2 text-xs font-semibold text-red-600">Keluar</button>
               ) : (
                 <div className="flex flex-col gap-2">
                   <Link to="/login" className="text-center rounded-lg border py-2 text-xs font-semibold">Masuk</Link>
@@ -232,13 +308,16 @@ export default function MyBookings() {
         ) : (
           <div className="space-y-4">
             {bookings.map((item) => {
-              // Pemetaan data MySQL ke variabel komponen
               const resId = item.id_reservasi || item.id;
-              const roomTitle = item.nama_tipe || item.roomName || item.tipe_kamar || `Kamar Tipe #${item.id_kamar}`;
-              const checkInDate = item.tanggal_check_in || item.checkIn || '-';
-              const checkOutDate = item.tanggal_check_out || item.checkOut || '-';
+              const roomTitle = item.nama_tipe || item.roomName || item.tipe_kamar || `Kamar #${item.nomor_kamar || item.id_kamar}`;
+              const checkInDate = formatTanggal(item.tanggal_check_in || item.checkIn);
+              const checkOutDate = formatTanggal(item.tanggal_check_out || item.checkOut);
               const totalPrice = item.total_biaya || item.totalPrice || 0;
-              const statusRes = item.status_reservasi || item.status || 'pending';
+              const statusRes = String(item.status_reservasi || item.status || 'pending').toLowerCase();
+
+              const canCancel = ['pending', 'confirmed'].includes(statusRes);
+              const canDelete = ['cancelled', 'dibatalkan', 'check_out'].includes(statusRes);
+              const isBusy = processingId === resId;
 
               return (
                 <div
@@ -246,10 +325,15 @@ export default function MyBookings() {
                   className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6"
                 >
                   <div className="space-y-2">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                       <span className="text-xs font-mono font-bold text-gray-400">
                         ID: #{resId}
                       </span>
+                      {item.nomor_kamar && (
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                          Unit {item.nomor_kamar}
+                        </span>
+                      )}
                       {getStatusBadge(statusRes)}
                     </div>
                     <h2 className="text-xl font-serif font-bold text-gray-900">
@@ -270,11 +354,37 @@ export default function MyBookings() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col md:items-end justify-between border-t md:border-t-0 pt-4 md:pt-0 border-gray-100">
-                    <span className="text-xs text-gray-400">Total Biaya</span>
-                    <span className="text-2xl font-extrabold text-blue-600">
-                      {formatIDR(totalPrice)}
-                    </span>
+                  <div className="flex flex-col md:items-end justify-between gap-3 border-t md:border-t-0 pt-4 md:pt-0 border-gray-100">
+                    <div className="md:text-right">
+                      <span className="block text-xs text-gray-400">Total Biaya</span>
+                      <span className="text-2xl font-extrabold text-blue-600">
+                        {formatIDR(totalPrice)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {canCancel && (
+                        <button
+                          onClick={() => handleCancelBooking(resId)}
+                          disabled={isBusy}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                        >
+                          <Ban size={14} />
+                          {isBusy ? 'Memproses...' : 'Batalkan Pesanan'}
+                        </button>
+                      )}
+
+                      {canDelete && (
+                        <button
+                          onClick={() => handleDeleteBooking(resId)}
+                          disabled={isBusy}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-red-50 hover:border-red-200 hover:text-red-600 disabled:opacity-50"
+                        >
+                          <Trash2 size={14} />
+                          {isBusy ? 'Menghapus...' : 'Hapus Riwayat'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

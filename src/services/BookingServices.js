@@ -55,18 +55,17 @@ export const BookingServices = {
     }
   },
 
-  // 4. DIBUTUHKAN ADMIN: Update Status Reservasi (Check-In / Check-Out / Cancel) (PUT/PATCH)
+  // 4. UPDATE STATUS RESERVASI (Check-In / Check-Out / Cancel) (PUT)
   updateBookingStatus: async (bookingId, status) => {
     try {
       const response = await fetch(`${BASE_URL}/reservasi/${bookingId}`, {
-        method: 'PUT', // Jika backend menggunakan PATCH, ganti menjadi 'PATCH'
+        method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        // Kirim kunci status_reservasi agar terbaca oleh req.body di Express
         body: JSON.stringify({
           status_reservasi: status,
-          status: status // Dipasang sebagai fallback jika backend memakai req.body.status
+          status: status,
         }),
       });
 
@@ -82,7 +81,26 @@ export const BookingServices = {
     }
   },
 
-  // 1. Ambil semua data pembayaran
+  // 5. HAPUS RIWAYAT RESERVASI (DELETE)
+  deleteBooking: async (bookingId) => {
+    try {
+      const response = await fetch(`${BASE_URL}/reservasi/${bookingId}`, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Gagal menghapus riwayat reservasi');
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error(`Error deleteBooking (${bookingId}):`, error);
+      throw error;
+    }
+  },
+
+  // 6. Ambil semua data pembayaran
   getAllPembayaran: async () => {
     try {
       const response = await fetch(`${BASE_URL}/pembayaran`);
@@ -94,7 +112,7 @@ export const BookingServices = {
     }
   },
 
-  // 2. Update status verifikasi pembayaran ke backend MySQL
+  // 7. Update status verifikasi pembayaran ke backend MySQL
   updatePaymentStatus: async (id_pembayaran, status_verifikasi, id_reservasi) => {
     try {
       const response = await fetch(`${BASE_URL}/pembayaran/${id_pembayaran}`, {
@@ -104,8 +122,8 @@ export const BookingServices = {
         },
         body: JSON.stringify({
           status_verifikasi: status_verifikasi,
-          status: status_verifikasi, // Fallback aman untuk req.body backend
-          id_reservasi: id_reservasi
+          status: status_verifikasi,
+          id_reservasi: id_reservasi,
         }),
       });
 
